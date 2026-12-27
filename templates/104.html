@@ -17,12 +17,28 @@
 </header>
 <section class="bar">
   <div id="owner"></div>
-  <div class="hint"><span>Sat</span><span>Sun</span></div>
+  <button id="filter" aria-haspopup="dialog" aria-controls="availability">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 3h14M4 8h8M6 13h4"/></svg>
+    <span id="filterText">Friends filter</span>
+  </button>
   <span id="summary"></span>
 </section>
 <div id="space"><div id="calendar" aria-label="Weekend calendar"></div></div>
 <footer><div id="key"></div><button id="about">How it works ↗</button></footer>
 </main>
+<dialog id="availability">
+  <button class="close" aria-label="Close">×</button>
+  <h2>Free together</h2>
+  <p>Choose friends to compare with your year. Green marks days when everyone is free. Busy days keep their colours, muted.</p>
+  <form id="filterForm">
+    <div id="choices"></div>
+    <div class="actions">
+      <button type="button" id="clearFilter">Clear filter</button>
+      <button class="dark" id="applyFilter">Apply</button>
+    </div>
+  </form>
+  <button class="dark" id="addFriends" hidden>Invite friends →</button>
+</dialog>
 <dialog id="login">
   <button class="close" aria-label="Close">×</button>
   <h2>Open your year</h2>
@@ -53,11 +69,15 @@
   <div id="compare"></div>
   <div id="agenda"></div>
   <form id="editor">
-    <h3 id="editorTitle">Add activity</h3>
-    <div class="fields">
-      <label>Day<select id="day"></select></label>
-      <label>From<input type="time" id="start" required></label>
-      <label>To<input type="time" id="end" required></label>
+    <div class="actions">
+      <h3 id="editorTitle">Add activity</h3>
+      <label class="check"><input type="checkbox" id="allDay">All day</label>
+    </div>
+    <div class="range">
+      <label>Starts<select id="day"></select></label>
+      <label>Ends<select id="endDay"></select></label>
+      <input aria-label="Start time" type="time" id="start" required>
+      <input aria-label="End time" type="time" id="end" required>
     </div>
     <label>Activity<input id="title" placeholder="Sunday swim" maxlength="80" required></label>
     <label>Description<textarea id="description" rows="2" maxlength="1500" placeholder="Optional"></textarea></label>
@@ -77,7 +97,8 @@
   <button class="close" aria-label="Close">×</button><h2>52 pairs. 104 days.</h2>
   <p>Each pair is Saturday and Sunday. Pick either square to plan the weekend. A whole pair stays together, even across New Year.</p>
   <p>Grey means the whole day is free. Even a five-minute plan fills its square. If you spend one hour swimming and two with friends, swimming takes a third and friends take two thirds. White means an activity has no tag.</p>
-  <p>Open Friends to see the next Saturday or Sunday you both have free, starting today.</p>
+  <p>To cover a weekend, choose Saturday to Sunday and tick All day. Overlapping activities count in full, split at midnight.</p>
+  <p>Use Friends filter to find days everyone has free. Open Friends to see your next free day with each person.</p>
   <p>Try the example year first. Changes to the example last until you reload. Open your own blank year to save plans or invite someone.</p>
   <a href="/projects/104">About this project ↗</a>
 </dialog>

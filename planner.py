@@ -70,9 +70,22 @@ def next_free(start, mine, theirs):
     return None
 
 
-def busy_days(db, owner, start):
-    return {row[0] for row in db.execute(
-        "SELECT DISTINCT day FROM plans WHERE owner=? AND day>=?", (owner, start.isoformat()))}
+DAY = 24 * 60
+
+
+def busy_days(db, owner, start, stop=date.max):
+    # Include yesterday so a Saturday booking can block a Sunday search.
+    days = set()
+    rows = db.execute("""SELECT day, max(end) FROM plans
+                         WHERE owner=? AND day BETWEEN ? AND ? GROUP BY day""",
+                      (owner, (start - timedelta(days=1)).isoformat(), stop.isoformat()))
+    for day, end in rows:
+        first = date.fromisoformat(day)
+        if first >= start:
+            days.add(day)
+        if end > DAY and first < stop:
+            days.add((first + timedelta(days=1)).isoformat())
+    return days
 
 
 def save_plan(db, user, data):
@@ -85,8 +98,10 @@ def save_plan(db, user, data):
         abort(400)
 
     start, end = data.get("start"), data.get("end")
-    if type(start) != int or type(end) != int or not 0 <= start < end <= 1440:
-        abort(400, "Choose an end time after the start.")
+    # Minutes from midnight on the start date. A Saturday can run through Sunday.
+    limit = 2 * DAY if when.weekday() == 5 else DAY
+    if type(start) != int or type(end) != int or not (0 <= start < DAY and start < end <= limit):
+        abort(400, "Choose a later end time within the same weekend.")
     title = field(data.get("title"), 80)
     description = field(data.get("description", ""), 1500, True)
     tag = field(data.get("tag", ""), 24, True)
@@ -95,10 +110,6 @@ def save_plan(db, user, data):
     plan_id = data.get("id")
     if plan_id is not None and type(plan_id) != int:
         abort(400)
-    overlap = db.execute("""SELECT 1 FROM plans WHERE owner=? AND day=? AND id IS NOT ?
-                            AND start < ? AND end > ?""", (user, day, plan_id, end, start))
-    if overlap.fetchone():
-        abort(409, "That time overlaps another activity. Choose a different time.")
     values = (day, start, end, title, description, tag, user)
     if plan_id is None:
         db.execute("INSERT INTO plans(day,start,end,title,description,tag,owner) VALUES(?,?,?,?,?,?,?)", values)
@@ -120,14 +131,14 @@ def api(action):
     with closing(sqlite3.connect(database)) as db, db:
         db.row_factory = sqlite3.Row
         db.executescript(schema)
-        # Serialize overlap checks with edits from another tab.
-        if action not in ("year", "friends"):
-            db.execute("BEGIN IMMEDIATE")
+        db.execute("BEGIN" if action in ("year", "friends") else "BEGIN IMMEDIATE")
         people = connections(db, user)
         if action == "friends":
             try:
                 start = date.fromisoformat(field(data.get("today"), 10))
             except ValueError:
+                abort(400)
+            if not 1900 <= start.year <= 2200:
                 abort(400)
             mine = busy_days(db, user, start)
             shared = {friend: next_free(start, mine, busy_days(db, friend, start))
@@ -147,7 +158,14 @@ def api(action):
                     WHERE owner=? AND day BETWEEN ? AND ? ORDER BY day,start""",
                     (owner, f"{year-1}-12-31", f"{year+1}-01-01"))
                 calendars[owner] = dict(tags=tags, plans=[dict(row) for row in rows])
-            return jsonify(calendars=calendars, **people)
+            # The group filter only needs dates, never the other friends' plans.
+            group = data.get("group", [])
+            if not isinstance(group, list) or not all(isinstance(f, str) for f in group):
+                abort(400)
+            first, last = date(year-1, 12, 31), date(year+1, 1, 1)
+            busy = {friend: sorted(busy_days(db, friend, first, last))
+                    for friend in set(group).intersection(people["friends"])}
+            return jsonify(calendars=calendars, busy=busy, **people)
 
         if action == "save":
             save_plan(db, user, data)

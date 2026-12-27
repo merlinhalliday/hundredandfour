@@ -33,11 +33,31 @@ class PlannerTests(unittest.TestCase):
         for year in [2022, 2023]:
             result = self.post(alice, "year", 200, year=year)["calendars"][alice]
             self.assertEqual(result["plans"][0]["tag"], "Water")
-        self.post(alice, "save", 409, **swim)
+        self.post(alice, "save", **dict(swim, start=510, end=530, title="Coffee"))
         self.post(alice, "save", **dict(swim, start=600, end=720))
         self.post(alice, "save", id=1, **dict(swim, title="Dive"))
         self.post(alice, "delete", id=1)
-        self.assertEqual(len(self.post(alice, "year", 200, year=2022)["calendars"][alice]["plans"]), 1)
+        self.assertEqual(len(self.post(alice, "year", 200, year=2022)["calendars"][alice]["plans"]), 2)
+
+    def test_shared_weekend(self):
+        carol = "c@example.org"
+        for friend in (bob, carol):
+            self.post(alice, "invite", other=friend)
+            self.post(friend, "accept", other=alice)
+        self.post(bob, "save", **dict(swim, start=0, end=2880))
+        self.post(carol, "save", **dict(swim, end=1440))
+        self.post("secret@example.org", "save", **swim)
+        def filtered():
+            return self.post(alice, "year", 200, year=2023, group=[bob, carol, "secret@example.org"])
+        view = filtered()
+        self.assertEqual(view["busy"], {bob:["2022-12-31", "2023-01-01"], carol:["2022-12-31"]})
+        self.assertEqual(list(view["calendars"]), [alice])
+        free = self.post(alice, "friends", 200, today="2023-01-01")["available"]
+        self.assertEqual(free, {bob:"2023-01-07", carol:"2023-01-01"})
+        self.post(bob, "save", id=1, **dict(swim, end=1440))
+        self.assertEqual(filtered()["busy"][bob], ["2022-12-31"])
+        self.post(bob, "remove", other=alice)
+        self.assertNotIn(bob, filtered()["busy"])
 
     def test_invitations(self):
         self.post(alice, "save", **swim)
@@ -74,6 +94,9 @@ class PlannerTests(unittest.TestCase):
         self.post("invalid", "year", 400, year=2022)
         self.post(alice, "save", 400, **dict(swim, day="2026-12-25"))
         self.post(alice, "save", 400, **dict(swim, end=10))
+        self.post(alice, "save", 400, **dict(swim, end=2881))
+        self.post(alice, "save", 400, **dict(swim, day="2023-01-01", end=1441))
+        self.post(alice, "save", 400, **dict(swim, start=1440, end=1500))
         self.post(alice, "tag", 400, name="bad", colour="invalid")
         self.post(alice, "save", 400, **swim, tag="Missing")
         self.assertEqual(self.client.post("/104/api/save", json={}).status_code, 403)
