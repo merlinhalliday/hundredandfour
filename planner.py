@@ -1,6 +1,6 @@
 """104. Each date belongs to one calendar, even across a year boundary."""
 from contextlib import closing
-from datetime import date
+from datetime import date, timedelta
 import os
 from pathlib import Path
 import re
@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS invitations(
 
 
 @planner.get("/")
+@planner.get("/friends/")
 def index():
     return render_template("104.html")
 
@@ -55,6 +56,23 @@ def connections(db, user):
         group = "sent" if outgoing else "received"
         people["friends" if accepted else group].append(recipient if outgoing else sender)
     return people
+
+
+def next_free(start, mine, theirs):
+    day = start
+    while day.year <= 2200:
+        if day.weekday() < 5:
+            day += timedelta(days=5 - day.weekday())
+        elif day.isoformat() not in mine and day.isoformat() not in theirs:
+            return day.isoformat()
+        else:
+            day += timedelta(days=1)
+    return None
+
+
+def busy_days(db, owner, start):
+    return {row[0] for row in db.execute(
+        "SELECT DISTINCT day FROM plans WHERE owner=? AND day>=?", (owner, start.isoformat()))}
 
 
 def save_plan(db, user, data):
@@ -103,9 +121,18 @@ def api(action):
         db.row_factory = sqlite3.Row
         db.executescript(schema)
         # Serialize overlap checks with edits from another tab.
-        if action != "year":
+        if action not in ("year", "friends"):
             db.execute("BEGIN IMMEDIATE")
         people = connections(db, user)
+        if action == "friends":
+            try:
+                start = date.fromisoformat(field(data.get("today"), 10))
+            except ValueError:
+                abort(400)
+            mine = busy_days(db, user, start)
+            shared = {friend: next_free(start, mine, busy_days(db, friend, start))
+                      for friend in people["friends"]}
+            return jsonify(available=shared, **people)
         if action == "year":
             year = data.get("year")
             if type(year) != int or not 1900 <= year <= 2200:

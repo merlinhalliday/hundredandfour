@@ -9,11 +9,11 @@
 <script defer src="/104/assets/year.js"></script>
 </head>
 <body>
-<main>
+<main id="planner">
 <header>
   <div class="brand"><i></i><b>104</b><span>Weekend planner</span></div>
   <nav><button id="previous" aria-label="Previous year">‹</button><button id="year" title="Return to this year"></button><button id="next" aria-label="Next year">›</button></nav>
-  <div class="tools"><button id="people" hidden>People</button><button class="dark" id="account">Open my year ↗</button></div>
+  <div class="tools"><button id="people" hidden>Friends</button><button class="dark" id="account">Open my year ↗</button></div>
 </header>
 <section class="bar">
   <div id="owner"></div>
@@ -29,15 +29,23 @@
   <form id="loginForm"><label>Email<input id="email" type="email" placeholder="you@example.org" maxlength="254" required></label>
   <button class="dark">Open planner →</button></form>
 </dialog>
-<dialog id="sharing">
-  <button class="close" aria-label="Close">×</button>
-  <h2>People</h2>
-  <p>Invite someone to share both calendars. They can accept in People when they open 104 with that email. No email is sent.</p>
-  <form id="inviteForm"><label>Their email<input id="inviteEmail" type="email" required maxlength="254"></label><button class="dark">Invite</button></form>
+<main id="sharing" hidden>
+  <header>
+    <div class="brand"><i></i><b>104</b></div>
+    <button id="back">← My year</button>
+    <div class="tools"><button id="logout">Sign out</button></div>
+  </header>
+  <section>
+  <h1>Friends</h1>
+  <p>Each date is the next Saturday or Sunday you both have free. Select it to compare your weekends.</p>
   <div id="connections"></div>
+  <h2>Invite a friend</h2>
+  <p>They can accept in Friends when they open 104 with that email. No email is sent.</p>
+  <form id="inviteForm"><label>Their email<input id="inviteEmail" type="email" required maxlength="254"></label><button class="dark">Invite</button></form>
+  <div id="invitations"></div>
   <p id="identity"></p>
-  <button id="logout">Sign out</button>
-</dialog>
+  </section>
+</main>
 <dialog id="weekend">
   <button class="close" aria-label="Close">×</button>
   <small id="weekLabel"></small><h2 id="weekName"></h2>
@@ -67,7 +75,8 @@
 <dialog id="guide">
   <button class="close" aria-label="Close">×</button><h2>52 pairs. 104 days.</h2>
   <p>Each pair is Saturday and Sunday. Pick either square to plan the weekend. A whole pair stays together, even across New Year.</p>
-  <p>Each hour fills a twelfth of a square, up to 12 hours. Grey is free time. White is planned time without a tag. Colours stack in time order. A busy day can still hold activities beyond 12 hours.</p>
+  <p>Grey means the whole day is free. Even a five-minute plan fills its square. If you spend one hour swimming and two with friends, swimming takes a third and friends take two thirds. White means an activity has no tag.</p>
+  <p>Open Friends to see the next Saturday or Sunday you both have free, starting today.</p>
   <p>Try the example year first. Changes to the example last until you reload. Open your own blank year to save plans or invite someone.</p>
   <a href="/projects/104">About this project ↗</a>
 </dialog>

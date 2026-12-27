@@ -77,6 +77,26 @@ textarea{resize:vertical}
 #save{margin-left:auto}
 #delete{color:#a22e17}
 .person{flex-wrap:wrap;padding-top:12px}
+#sharing{height:auto}
+#sharing section{width:min(100%,780px);margin:4vh auto}
+#sharing h1{font-size:clamp(32px,5vw,52px);letter-spacing:-2px;margin:0}
+#sharing h2{font-size:22px;margin-top:38px}
+#sharing p{margin-top:8px}
+#inviteForm{grid-template-columns:1fr auto;align-items:end}
+#identity{font-size:13px;padding:18px 0}
+.friend{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:10px;border-top:1px solid var(--line);padding:16px 0}
+.friend strong{overflow-wrap:anywhere}
+.friend .date{background:#dbedd8;border-color:#c2d9bf;color:#214928}
+.friend .date:hover{background:#c8e6c2}
+.friend .remove{font-size:12px;color:#645f58;border:none}
+.friend:last-child{border-bottom:1px solid var(--line)}
+@media(max-width:700px){
+  .friend{grid-template-columns:auto 1fr;gap:6px}
+  .friend strong{grid-column:1/-1}
+  .friend button{padding:11px 7px;font-size:13px}
+  .friend .remove{grid-column:1/-1;justify-self:end;padding:7px 3px}
+  #sharing header button{font-size:12px;padding:8px}
+}
 .person span{flex:1;overflow-wrap:anywhere}
 #notice{background:#942812;color:white;padding:12px;border-radius:6px;margin-top:8px}
 main + #notice,body>#notice{position:fixed;bottom:16px;left:5%;max-width:90%}

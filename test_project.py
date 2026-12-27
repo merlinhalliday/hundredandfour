@@ -52,6 +52,24 @@ class PlannerTests(unittest.TestCase):
         self.post(alice, "remove", other=bob)
         self.post(bob, "year", 403, other=alice, year=2022)
 
+    def test_free_days_are_per_friend_and_cross_years(self):
+        carol = "c@example.org"
+        for friend in (bob, carol):
+            self.post(alice, "invite", other=friend)
+        self.post(alice, "save", **dict(swim, end=485))
+        self.post(bob, "save", **dict(swim, day="2023-01-01"))
+        self.post(bob, "accept", other=alice)
+        def free(day):
+            return self.post(alice, "friends", 200, today=day)["available"]
+        self.assertEqual(free("2022-12-30"), {bob:"2023-01-07"})
+        self.post(carol, "accept", other=alice)
+        self.assertEqual(free("2022-12-31"), {bob:"2023-01-07", carol:"2023-01-01"})
+        self.assertEqual(free("2023-01-01")[carol], "2023-01-01")
+        self.post(bob, "delete", id=2)
+        self.assertEqual(free("2022-12-31")[bob], "2023-01-01")
+        self.post(alice, "remove", other=bob)
+        self.assertEqual(free("2022-12-31"), {carol:"2023-01-01"})
+
     def test_validation(self):
         self.post("invalid", "year", 400, year=2022)
         self.post(alice, "save", 400, **dict(swim, day="2026-12-25"))

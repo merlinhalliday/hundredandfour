@@ -4,7 +4,7 @@ let year = today.getFullYear()
 let email = localStorage.getItem("104.email") || ""
 let other = "", selected = "", editing = null
 let weekends, data, currentPair
-const DAY = 720
+const friendsPath = "/104/friends/"
 const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")
 const pad = n => String(n).padStart(2,"0")
 const clock = minutes => pad(Math.floor(minutes/60)) + ":" + pad(minutes%60)
@@ -100,7 +100,7 @@ function draw() {
   $("account").textContent = email ? "Sign out" : "Open my year ↗"
   $("account").classList.toggle("dark", !email)
   $("people").hidden = !email
-  $("people").textContent = "People" + (data.received.length ? " ("+data.received.length+")" : "")
+  $("people").textContent = "Friends" + (data.received.length ? " ("+data.received.length+")" : "")
   $("owner").textContent = email ? "My year" : "Example year · Try a day"
   if (data.friends.length) {
     const select = node("select","")
@@ -135,19 +135,17 @@ function draw() {
       square.classList.toggle("today",day===iso(today))
       square.classList.toggle("busy",!!plans.length)
       square.append(node("time",num))
-      let remaining = DAY
+      const total = plans.reduce((sum, plan) => sum + plan.end - plan.start, 0)
       for (const p of plans) {
-        const amount = Math.min(remaining,p.end-p.start)
-        if (!amount) break
+        const amount = p.end - p.start
         const colour = calendar.tags[p.tag] || "#ffffff"
         const block = node("span","","block")
         block.style.backgroundColor = colour
-        block.style.height = (100*amount/DAY)+"%"
+        block.style.height = (100*amount/total)+"%"
         block.dataset.title = p.title
         const [r,g,b] = colour.slice(1).match(/../g).map(x=>parseInt(x,16))
         block.style.color = r*.3+g*.59+b*.11<130 ? "white" : "#191c1a"
         square.prepend(block)
-        remaining -= amount
       }
       group.append(square)
     })
@@ -167,7 +165,7 @@ function draw() {
 
 // Try every possible number of pairs per row. Pick the largest square that fits both dimensions.
 function fit() {
-  if (!weekends) return
+  if (!weekends || $("planner").hidden) return
   const area = $("space"), grid = $("calendar")
   const gap = innerWidth <= 760 ? 6 : 14
   const label = parseFloat(getComputedStyle(grid.firstChild).paddingTop)
@@ -198,7 +196,7 @@ document.querySelectorAll("dialog").forEach(dialog=>{
 $("about").onclick = ()=>$("guide").showModal()
 function signOut() {
   localStorage.removeItem("104.email")
-  location.reload()
+  location.replace("/104/")
 }
 $("logout").onclick = signOut
 $("account").onclick = ()=>email ? signOut() : $("login").showModal()
@@ -210,30 +208,62 @@ $("loginForm").onsubmit = async e=>{
     $("login").close()
   } else email = ""
 }
-$("people").onclick = async ()=>{
-  if (await loadYear(year)) {
-    connections()
-    $("sharing").showModal()
-  }
+function showPage(friends) {
+  $("planner").hidden = friends
+  $("sharing").hidden = !friends
+  document.title = friends ? "104 · Friends" : "104 · Your weekends"
+  const path = friends ? friendsPath : "/104/"
+  if (location.pathname !== path) history.pushState(null,"",path)
+  window.scrollTo(0,0)
 }
-function connections() {
-  $("identity").textContent = email
-  $("connections").replaceChildren()
-  for (const group of ["received","sent","friends"]) {
-    for (const person of data[group]) {
+
+async function showYear(friend="",day="") {
+  const y = day ? Number(day.slice(0,4)) : year
+  if (!await loadYear(y,friend,friend)) return
+  showPage(false)
+  fit()
+  if (day) openWeekend(weekends.find(pair=>pair.includes(day)),day)
+}
+
+async function friendsPage() {
+  const result = await request("friends",{today:iso(new Date())})
+  if (!result) return
+  showPage(true)
+  $("identity").textContent = "Sharing as "+email
+  const list = $("connections")
+  list.replaceChildren()
+  if (!result.friends.length) list.append(node("p","Accepted invitations will appear here."))
+  for (const friend of result.friends.sort()) {
+    const day = result.available[friend]
+    const row = node("div","","friend")
+    row.append(node("strong",friend))
+    if (day) {
+      const date = new Date(day+"T12:00:00")
+      const label = date.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"})
+      row.append(button(label+" ↗",()=>showYear(friend,day),"date"))
+    } else row.append(node("span","No free day through 2200"))
+    row.append(button("View year →",()=>showYear(friend),"dark"))
+    row.append(button("Stop sharing",()=>share("remove",friend),"remove"))
+    list.append(row)
+  }
+  $("invitations").replaceChildren()
+  for (const group of ["received","sent"]) {
+    for (const person of result[group]) {
       const row = node("div","","person")
-      const status = {received:"Invitation",sent:"Pending",friends:"Sharing"}[group]
-      row.append(node("span",status+" · "+person))
-      if (group==="received") row.append(button("Accept",()=>share("accept",person)))
-      row.append(button({received:"Decline",sent:"Cancel",friends:"Stop sharing"}[group],()=>share("remove",person)))
-      $("connections").append(row)
+      const incoming = group==="received"
+      row.append(node("span",(incoming?"Invitation from ":"Pending · ")+person))
+      if (incoming) row.append(button("Accept",()=>share("accept",person)))
+      row.append(button(incoming?"Decline":"Cancel",()=>share("remove",person)))
+      $("invitations").append(row)
     }
   }
 }
+$("people").onclick = friendsPage
+$("back").onclick = ()=>showYear()
 async function share(action,address) {
-  if (await request(action,{other:address}) && await loadYear(year)) {
+  if (await request(action,{other:address})) {
     $("inviteForm").reset()
-    connections()
+    await friendsPage()
   }
 }
 $("inviteForm").onsubmit = e=>{
@@ -342,4 +372,9 @@ $("editor").onsubmit = e=>{
   change("save",plan)
 }
 $("delete").onclick = ()=>change("delete",{id:editing})
-loadYear(year)
+function route() {
+  if (location.pathname === friendsPath && email) friendsPage()
+  else showYear()
+}
+window.onpopstate = route
+route()
