@@ -1,0 +1,61 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from flask import Flask
+import planner
+
+alice, bob = "a@example.org", "b@example.org"
+swim = dict(day="2022-12-31", start=480, end=600, title="Swim")
+
+
+class PlannerTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        db = patch.object(planner, "database", Path(temp.name)/"test.sqlite")
+        db.start()
+        self.addCleanup(db.stop)
+        app = Flask(__name__)
+        app.register_blueprint(planner.planner)
+        self.client = app.test_client()
+
+    def post(self, user, action, status=204, **args):
+        r = self.client.post("/104/api/"+action, json=dict(email=user, **args),
+                             headers={"X-Planner":"104"})
+        self.assertEqual(r.status_code, status, r.data)
+        return r.get_json(silent=True)
+
+    def test_new_year(self):
+        self.post(alice, "tag", name="Water", colour="#1485aa")
+        self.post(alice, "save", **swim, tag="Water")
+        for year in [2022, 2023]:
+            result = self.post(alice, "year", 200, year=year)["calendars"][alice]
+            self.assertEqual(result["plans"][0]["tag"], "Water")
+        self.post(alice, "save", 409, **swim)
+        self.post(alice, "save", **dict(swim, start=600, end=720))
+        self.post(alice, "save", id=1, **dict(swim, title="Dive"))
+        self.post(alice, "delete", id=1)
+        self.assertEqual(len(self.post(alice, "year", 200, year=2022)["calendars"][alice]["plans"]), 1)
+
+    def test_invitations(self):
+        self.post(alice, "save", **swim)
+        self.post(alice, "invite", other=bob)
+        self.post(alice, "accept", 404, other=bob)
+        self.post(bob, "year", 403, other=alice, year=2022)
+        self.post(bob, "accept", other=alice)
+        result = self.post(bob, "year", 200, other=alice, year=2022)
+        self.assertEqual(result["calendars"][alice]["plans"][0]["title"], "Swim")
+        self.post(bob, "delete", 404, id=1)
+        self.post(bob, "save", 404, id=1, **swim)
+        self.post(alice, "remove", other=bob)
+        self.post(bob, "year", 403, other=alice, year=2022)
+
+    def test_validation(self):
+        self.post("invalid", "year", 400, year=2022)
+        self.post(alice, "save", 400, **dict(swim, day="2026-12-25"))
+        self.post(alice, "save", 400, **dict(swim, end=10))
+        self.post(alice, "tag", 400, name="bad", colour="invalid")
+        self.post(alice, "save", 400, **swim, tag="Missing")
+        self.assertEqual(self.client.post("/104/api/save", json={}).status_code, 403)

@@ -1,0 +1,345 @@
+const $ = id => document.getElementById(id)
+const today = new Date()
+let year = today.getFullYear()
+let email = localStorage.getItem("104.email") || ""
+let other = "", selected = "", editing = null
+let weekends, data, currentPair
+const DAY = 720
+const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")
+const pad = n => String(n).padStart(2,"0")
+const clock = minutes => pad(Math.floor(minutes/60)) + ":" + pad(minutes%60)
+const minutes = value => Number(value.slice(0,2))*60 + Number(value.slice(3))
+const iso = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())
+const plansFor = (calendar,day) => calendar.plans.filter(p => p.day === day)
+const mine = () => data.calendars[email]
+function node(tag,text,css="") {
+  const el = document.createElement(tag)
+  el.textContent = text
+  el.className = css
+  return el
+}
+function button(text,action,css="") {
+  const el = node("button",text,css)
+  el.onclick = action
+  return el
+}
+function options(select,items,value) {
+  select.replaceChildren(...items.map(([key,label]) => new Option(label,key)))
+  select.value = value
+}
+function pairs(y) {
+  const result = []
+  let sat = new Date(y,0,1,12)
+  sat.setDate(1 + (sat.getDay() === 0 ? -1 : 6-sat.getDay()))
+  while (sat.getFullYear() <= y) {
+    const sun = new Date(sat)
+    sun.setDate(sat.getDate()+1)
+    result.push([iso(sat),iso(sun)])
+    sat.setDate(sat.getDate()+7)
+  }
+  return result
+}
+
+// An editable example in memory. Opening a real planner always starts with its own data.
+function example() {
+  const tags = {Water:"#69bde6",Friends:"#ff8159",Trips:"#ffc64e",Projects:"#b09ae7",Family:"#96cba2"}
+  const titles = ["Swim","Lunch","Camping","Build","Visit","Reading"]
+  const plans = []
+  weekends.flat().forEach((day,i) => {
+    if ((i*19)%31 < 12) return
+    const index = (i*13 + Math.floor(i/7))%6
+    const duration = [180,300,540,240,720,360,480][i%7]
+    plans.push({id:i+1,day,start:480,end:480+duration,title:titles[index],
+      description:"",tag:Object.keys(tags)[index] || ""})
+    if (duration <= 360 && i%3 === 0)
+      plans.push({id:200+i,day,start:960,end:1200,title:"Dinner",tag:"Friends",description:""})
+  })
+  return {calendars:{"":{tags,plans}},friends:[],received:[],sent:[]}
+}
+function warn(message) {
+  const alert = $("notice")
+  const dialog = document.querySelector("dialog[open]")
+  const container = dialog || document.body
+  container.append(alert)
+  alert.textContent = message
+  alert.hidden = false
+  alert.scrollIntoView({block:"nearest"})
+}
+async function request(action,values={}) {
+  $("notice").hidden = true
+  try {
+    const response = await fetch("/104/api/"+action, {
+      method:"POST",headers:{"Content-Type":"application/json","X-Planner":"104"},
+      body:JSON.stringify({email,...values})
+    })
+    if (response.ok) return response.status === 204 ? true : await response.json()
+    const problem = response.headers.get("content-type")?.includes("json") && await response.json()
+    warn(problem.error || "Could not complete that request. Check the details and try again.")
+  } catch (error) {
+    warn("Connection lost. Check your connection and reload to confirm what was saved.")
+  }
+  return null
+}
+let revision = 0
+async function loadYear(y,friend="",view="") {
+  const version = ++revision
+  const result = email ? await request("year",{year:y,other:friend}) : null
+  if (version !== revision || (email && !result)) return false
+  year = y
+  weekends = pairs(year)
+  other = friend
+  selected = view
+  data = result || example()
+  draw()
+  return true
+}
+function draw() {
+  $("year").textContent = year
+  $("previous").disabled = year <= 1900
+  $("next").disabled = year >= 2200
+  $("account").textContent = email ? "Sign out" : "Open my year ↗"
+  $("account").classList.toggle("dark", !email)
+  $("people").hidden = !email
+  $("people").textContent = "People" + (data.received.length ? " ("+data.received.length+")" : "")
+  $("owner").textContent = email ? "My year" : "Example year · Try a day"
+  if (data.friends.length) {
+    const select = node("select","")
+    select.setAttribute("aria-label","Whose year")
+    options(select,[["","My year"],...data.friends.map(f=>[f,f])],selected)
+    select.onchange = () => loadYear(year,select.value,select.value)
+    $("owner").replaceChildren(select)
+  }
+  const calendar = data.calendars[selected || email]
+  const root = $("calendar")
+  root.replaceChildren()
+  let free = 0, previousMonth = ""
+  for (const pair of weekends) {
+    const group = node("div","","pair")
+    pair.forEach((day,i) => {
+      const month = Number(day.slice(5,7))
+      const num = Number(day.slice(-2))
+      const first = month !== previousMonth
+      if (!i || first) {
+        const label = node("span",first ? months[month-1] : "","month")
+        label.classList.toggle("first",first)
+        label.classList.toggle("split",!!i)
+        group.append(label)
+      }
+      previousMonth = month
+      const plans = plansFor(calendar,day)
+      if (!plans.length && day.startsWith(String(year))) free++
+      const square = button("",()=>openWeekend(pair,day),"day")
+      square.title = (i?"Sun ":"Sat ")+num+" "+months[month-1]+" · "+
+        (plans.map(p=>p.title).join(", ") || "Free")
+      square.setAttribute("aria-label",square.title)
+      square.classList.toggle("today",day===iso(today))
+      square.classList.toggle("busy",!!plans.length)
+      square.append(node("time",num))
+      let remaining = DAY
+      for (const p of plans) {
+        const amount = Math.min(remaining,p.end-p.start)
+        if (!amount) break
+        const colour = calendar.tags[p.tag] || "#ffffff"
+        const block = node("span","","block")
+        block.style.backgroundColor = colour
+        block.style.height = (100*amount/DAY)+"%"
+        block.dataset.title = p.title
+        const [r,g,b] = colour.slice(1).match(/../g).map(x=>parseInt(x,16))
+        block.style.color = r*.3+g*.59+b*.11<130 ? "white" : "#191c1a"
+        square.prepend(block)
+        remaining -= amount
+      }
+      group.append(square)
+    })
+    root.append(group)
+  }
+  $("summary").textContent = free+" free days"
+  $("key").replaceChildren()
+  for (const [name,colour] of [["Free","#e2e3de"],["Untagged","#fff"],...Object.entries(calendar.tags)]) {
+    const label = node("span",name)
+    const dot = node("i","","swatch")
+    dot.style.background = colour
+    label.prepend(dot)
+    $("key").append(label)
+  }
+  fit()
+}
+
+// Try every possible number of pairs per row. Pick the largest square that fits both dimensions.
+function fit() {
+  if (!weekends) return
+  const area = $("space"), grid = $("calendar")
+  const gap = innerWidth <= 760 ? 6 : 14
+  const label = parseFloat(getComputedStyle(grid.firstChild).paddingTop)
+  let best = 0, columns = 1
+  for (let n=1; n<=weekends.length; n++) {
+    const width = (area.clientWidth-(n-1)*gap-2*n)/(2*n)
+    const height = area.clientHeight/Math.ceil(weekends.length/n)-label
+    const size = Math.min(width,height)
+    if (size>best) { best=size; columns=n }
+  }
+  const size = Math.max(1,Math.floor(best))
+  grid.style.setProperty("--cols",columns)
+  grid.style.setProperty("--size",size+"px")
+  grid.style.setProperty("--gap",gap+"px")
+  Array.from(grid.children).forEach((el,i)=>el.classList.toggle("rowEnd",(i+1)%columns===0))
+  grid.querySelectorAll(".block").forEach(block=>{
+    block.textContent = size>=48 && block.offsetHeight>=17 ? block.dataset.title : ""
+  })
+}
+new ResizeObserver(fit).observe($("space"))
+$("previous").onclick = ()=>loadYear(year-1,other,selected)
+$("next").onclick = ()=>loadYear(year+1,other,selected)
+$("year").onclick = ()=>loadYear(today.getFullYear(),other,selected)
+document.querySelectorAll("dialog").forEach(dialog=>{
+  dialog.querySelector(".close").onclick = ()=>dialog.close()
+  dialog.onclose = ()=>$("notice").hidden=true
+})
+$("about").onclick = ()=>$("guide").showModal()
+function signOut() {
+  localStorage.removeItem("104.email")
+  location.reload()
+}
+$("logout").onclick = signOut
+$("account").onclick = ()=>email ? signOut() : $("login").showModal()
+$("loginForm").onsubmit = async e=>{
+  e.preventDefault()
+  email = $("email").value.trim().toLowerCase()
+  if (await loadYear(year)) {
+    localStorage.setItem("104.email",email)
+    $("login").close()
+  } else email = ""
+}
+$("people").onclick = async ()=>{
+  if (await loadYear(year)) {
+    connections()
+    $("sharing").showModal()
+  }
+}
+function connections() {
+  $("identity").textContent = email
+  $("connections").replaceChildren()
+  for (const group of ["received","sent","friends"]) {
+    for (const person of data[group]) {
+      const row = node("div","","person")
+      const status = {received:"Invitation",sent:"Pending",friends:"Sharing"}[group]
+      row.append(node("span",status+" · "+person))
+      if (group==="received") row.append(button("Accept",()=>share("accept",person)))
+      row.append(button({received:"Decline",sent:"Cancel",friends:"Stop sharing"}[group],()=>share("remove",person)))
+      $("connections").append(row)
+    }
+  }
+}
+async function share(action,address) {
+  if (await request(action,{other:address}) && await loadYear(year)) {
+    $("inviteForm").reset()
+    connections()
+  }
+}
+$("inviteForm").onsubmit = e=>{
+  e.preventDefault()
+  share("invite",$("inviteEmail").value)
+}
+function openWeekend(pair,day) {
+  currentPair = pair
+  $("weekLabel").textContent = "Weekend "+(weekends.indexOf(pair)+1)+" / "+year+(email?"":" · Example")
+  $("weekName").textContent = pair.map(d=>Number(d.slice(-2))+" "+months[Number(d.slice(5,7))-1]).join(" – ")
+  options($("day"),[[pair[0],"Saturday"],[pair[1],"Sunday"]],day)
+  $("weekend").showModal()
+  agenda()
+  edit(day)
+  $("weekend").scrollTop=0
+}
+function agenda() {
+  $("compare").replaceChildren()
+  if (data.friends.length) {
+    const select = node("select","")
+    select.setAttribute("aria-label","Compare calendars")
+    options(select,[["","Just me"],...data.friends.map(f=>[f,"Me + "+f])],other)
+    select.onchange = async ()=>{
+      if (await loadYear(year,select.value,selected ? select.value : "")) agenda()
+    }
+    $("compare").append(select)
+  }
+  $("agenda").replaceChildren()
+  for (const owner of other ? [email,other] : [email]) {
+    const calendar = data.calendars[owner]
+    const column = node("div","")
+    if (other) column.append(node("p",owner===email?"Me":owner))
+    currentPair.forEach((day,i)=>{
+      const section = node("div","","agendaDay")
+      section.append(node("strong",i?"Sunday":"Saturday"))
+      const plans = plansFor(calendar,day)
+      if (!plans.length) section.append(node("span"," · Free"))
+      for (const p of plans) {
+        const el = owner===email ? button("",()=>edit(day,p),"event") : node("div","","event")
+        el.style.setProperty("--tag",calendar.tags[p.tag] || "#ddd")
+        el.append(node("small",clock(p.start)+"–"+clock(p.end)),node("b",p.title),node("span",p.description))
+        if (p.tag) el.append(node("span",p.tag))
+        section.append(el)
+      }
+      column.append(section)
+    })
+    $("agenda").append(column)
+  }
+}
+function tagOptions(value) {
+  options($("tag"),[["","Untagged"],...Object.keys(mine().tags).map(t=>[t,t])],value)
+}
+function edit(day,plan) {
+  editing = plan?.id ?? null
+  $("editor").reset()
+  $("day").value = day
+  $("title").value = plan?.title || ""
+  $("description").value = plan?.description || ""
+  $("start").value = clock(plan?.start ?? 540)
+  $("end").value = clock(plan?.end ?? 600)
+  tagOptions(plan?.tag || "")
+  $("tagFields").hidden = true
+  $("delete").hidden = !plan
+  $("save").textContent = plan ? "Save changes" : "Add activity"
+  $("editorTitle").textContent = (plan ? "Edit" : "Add")+(other?" my activity":" activity")
+  if (plan) $("title").focus()
+}
+$("newTag").onclick = ()=>{
+  $("tagFields").hidden = !$("tagFields").hidden
+  if (!$("tagFields").hidden) $("tagName").focus()
+}
+$("createTag").onclick = async ()=>{
+  const name = $("tagName").value.trim(), colour = $("colour").value
+  if (!name) return warn("Give the tag a name.")
+  if (Object.hasOwn(mine().tags,name)) return warn("That tag already exists.")
+  if (email && !await request("tag",{name,colour})) return
+  mine().tags = {...mine().tags,[name]:colour}
+  tagOptions(name)
+  $("tagFields").hidden = true
+  $("tagName").value = ""
+  draw()
+}
+async function change(action,plan) {
+  if (email) {
+    if (!await request(action,plan)) return
+    if (!await loadYear(year,other,selected)) return
+  } else {
+    const plans = mine().plans.filter(p=>p.id!==editing)
+    if (action==="save") {
+      if (plans.some(p=>p.day===plan.day && p.start<plan.end && p.end>plan.start))
+        return warn("That time overlaps another activity.")
+      plan.id = editing ?? Date.now()
+      plans.push(plan)
+    }
+    mine().plans = plans.sort((a,b)=>a.start-b.start)
+    draw()
+  }
+  $("weekend").close()
+}
+$("editor").onsubmit = e=>{
+  e.preventDefault()
+  const plan = {id:editing,day:$("day").value,title:$("title").value.trim(),
+    description:$("description").value,tag:$("tag").value,
+    start:minutes($("start").value),end:minutes($("end").value)}
+  if (!plan.title || plan.end<=plan.start) return warn("Enter a title and an end time after the start.")
+  change("save",plan)
+}
+$("delete").onclick = ()=>change("delete",{id:editing})
+loadYear(year)

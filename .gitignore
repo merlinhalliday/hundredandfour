@@ -1,0 +1,6 @@
+__pycache__/
+*.sqlite*
+.pytest_cache/
+.venv/
+idea.txt
+local_*

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>104 · Your weekends</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ee5026' d='M1 3h14v26H1z'/%3E%3Cpath fill='%23222421' d='M17 3h14v26H17z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/104/assets/year.css">
+<script defer src="/104/assets/year.js"></script>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><i></i><b>104</b><span>Weekend planner</span></div>
+  <nav><button id="previous" aria-label="Previous year">‹</button><button id="year" title="Return to this year"></button><button id="next" aria-label="Next year">›</button></nav>
+  <div class="tools"><button id="people" hidden>People</button><button class="dark" id="account">Open my year ↗</button></div>
+</header>
+<section class="bar">
+  <div id="owner"></div>
+  <span id="summary"></span>
+</section>
+<div id="space"><div id="calendar" aria-label="Weekend calendar"></div></div>
+<footer><div id="key"></div><button id="about">How it works ↗</button></footer>
+</main>
+<dialog id="login">
+  <button class="close" aria-label="Close">×</button>
+  <h2>Open your year</h2>
+  <p>Use an email as your planner ID. This is a public prototype. Anyone who knows the address can read and edit the plans, including shared weekends. Use an alias and avoid sensitive details.</p>
+  <form id="loginForm"><label>Email<input id="email" type="email" placeholder="you@example.org" maxlength="254" required></label>
+  <button class="dark">Open planner →</button></form>
+</dialog>
+<dialog id="sharing">
+  <button class="close" aria-label="Close">×</button>
+  <h2>People</h2>
+  <p>Invite someone to share both calendars. They can accept in People when they open 104 with that email. No email is sent.</p>
+  <form id="inviteForm"><label>Their email<input id="inviteEmail" type="email" required maxlength="254"></label><button class="dark">Invite</button></form>
+  <div id="connections"></div>
+  <p id="identity"></p>
+  <button id="logout">Sign out</button>
+</dialog>
+<dialog id="weekend">
+  <button class="close" aria-label="Close">×</button>
+  <small id="weekLabel"></small><h2 id="weekName"></h2>
+  <div id="compare"></div>
+  <div id="agenda"></div>
+  <form id="editor">
+    <h3 id="editorTitle">Add activity</h3>
+    <div class="fields">
+      <label>Day<select id="day"></select></label>
+      <label>From<input type="time" id="start" required></label>
+      <label>To<input type="time" id="end" required></label>
+    </div>
+    <label>Activity<input id="title" placeholder="Sunday swim" maxlength="80" required></label>
+    <label>Description<textarea id="description" rows="2" maxlength="1500" placeholder="Optional"></textarea></label>
+    <div class="fields">
+      <label>Tag<select id="tag"></select></label>
+      <button type="button" id="newTag">+ New tag</button>
+    </div>
+    <div id="tagFields" hidden>
+      <div class="fields"><label>Tag name<input id="tagName" maxlength="24"></label>
+      <label>Colour<input id="colour" type="color" value="#ff7045"></label>
+      <button type="button" id="createTag">Save tag</button></div>
+    </div>
+    <div class="actions"><button type="button" id="delete" hidden>Delete</button><button class="dark" id="save">Add activity</button></div>
+  </form>
+</dialog>
+<dialog id="guide">
+  <button class="close" aria-label="Close">×</button><h2>52 pairs. 104 days.</h2>
+  <p>Each pair is Saturday and Sunday. Pick either square to plan the weekend. A whole pair stays together, even across New Year.</p>
+  <p>Each hour fills a twelfth of a square, up to 12 hours. Grey is free time. White is planned time without a tag. Colours stack in time order. A busy day can still hold activities beyond 12 hours.</p>
+  <p>Try the example year first. Changes to the example last until you reload. Open your own blank year to save plans or invite someone.</p>
+  <a href="/projects/104">About this project ↗</a>
+</dialog>
+<div id="notice" role="alert" hidden></div>
+</body>
+</html>
