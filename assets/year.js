@@ -101,7 +101,7 @@ function draw() {
   $("account").classList.toggle("dark", !email)
   $("people").hidden = !email
   $("people").textContent = "Friends" + (data.received.length ? " ("+data.received.length+")" : "")
-  $("owner").textContent = email ? "My year" : "Example year · Try a day"
+  $("owner").textContent = email ? "My year" : "Example year"
   if (data.friends.length) {
     const select = node("select","")
     select.setAttribute("aria-label","Whose year")
@@ -121,6 +121,7 @@ function draw() {
       const first = month !== previousMonth
       if (!i || first) {
         const label = node("span",first ? months[month-1] : "","month")
+        label.dataset.month = months[month-1]
         label.classList.toggle("first",first)
         label.classList.toggle("split",!!i)
         group.append(label)
@@ -144,7 +145,12 @@ function draw() {
         block.style.height = (100*amount/total)+"%"
         block.dataset.title = p.title
         const [r,g,b] = colour.slice(1).match(/../g).map(x=>parseInt(x,16))
-        block.style.color = r*.3+g*.59+b*.11<130 ? "white" : "#191c1a"
+        // Choose whichever text colour has the higher contrast against this tag.
+        const [red,green,blue] = [r,g,b].map(channel=>{
+          const v = channel/255
+          return v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4
+        })
+        block.style.color = red*.2126+green*.7152+blue*.0722 < .179 ? "white" : "black"
         square.prepend(block)
       }
       group.append(square)
@@ -153,7 +159,7 @@ function draw() {
   }
   $("summary").textContent = free+" free days"
   $("key").replaceChildren()
-  for (const [name,colour] of [["Free","#e2e3de"],["Untagged","#fff"],...Object.entries(calendar.tags)]) {
+  for (const [name,colour] of [["Free","var(--grey)"],["Untagged","#fff"],...Object.entries(calendar.tags)]) {
     const label = node("span",name)
     const dot = node("i","","swatch")
     dot.style.background = colour
@@ -169,10 +175,11 @@ function fit() {
   const area = $("space"), grid = $("calendar")
   const gap = innerWidth <= 760 ? 6 : 14
   const label = parseFloat(getComputedStyle(grid.firstChild).paddingTop)
+  const bounds = area.getBoundingClientRect()
   let best = 0, columns = 1
   for (let n=1; n<=weekends.length; n++) {
-    const width = (area.clientWidth-(n-1)*gap-2*n)/(2*n)
-    const height = area.clientHeight/Math.ceil(weekends.length/n)-label
+    const width = (bounds.width-(n-1)*gap-2*n)/(2*n)
+    const height = bounds.height/Math.ceil(weekends.length/n)-label
     const size = Math.min(width,height)
     if (size>best) { best=size; columns=n }
   }
@@ -180,10 +187,24 @@ function fit() {
   grid.style.setProperty("--cols",columns)
   grid.style.setProperty("--size",size+"px")
   grid.style.setProperty("--gap",gap+"px")
-  Array.from(grid.children).forEach((el,i)=>el.classList.toggle("rowEnd",(i+1)%columns===0))
-  grid.querySelectorAll(".block").forEach(block=>{
-    block.textContent = size>=48 && block.offsetHeight>=17 ? block.dataset.title : ""
+  Array.from(grid.children).forEach((pair,i)=>{
+    pair.classList.toggle("rowEnd",(i+1)%columns===0)
+    const label = pair.firstChild
+    label.textContent = i%columns===0 || label.classList.contains("first") ? label.dataset.month : ""
   })
+  // Reserve the corner for the date, even when a short activity sits at the top.
+  for (const tile of grid.querySelectorAll(".busy")) {
+    const date = tile.querySelector("time")
+    const belowDate = date.offsetTop + date.offsetHeight + 3
+    const first = tile.firstChild
+    const solid = first.offsetHeight >= belowDate
+    date.style.backgroundColor = solid ? "transparent" : ""
+    date.style.color = solid ? first.style.color : ""
+    for (const band of tile.querySelectorAll(".block")) {
+      const room = band.offsetHeight - Math.max(0,belowDate-band.offsetTop)
+      band.textContent = size>=48 && room>=21 ? band.dataset.title : ""
+    }
+  }
 }
 new ResizeObserver(fit).observe($("space"))
 $("previous").onclick = ()=>loadYear(year-1,other,selected)
