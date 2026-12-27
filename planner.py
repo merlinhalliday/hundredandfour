@@ -88,6 +88,11 @@ def busy_days(db, owner, start, stop=date.max):
     return days
 
 
+def valid_plan_id(value):
+    # SQLite row IDs are signed 64-bit integers. Our IDs start at 1.
+    return type(value) is int and 0 < value < 2**63
+
+
 def save_plan(db, user, data):
     day = field(data.get("day"), 10)
     try:
@@ -108,7 +113,7 @@ def save_plan(db, user, data):
     if tag and not db.execute("SELECT 1 FROM tags WHERE owner=? AND name=?", (user, tag)).fetchone():
         abort(400, "Choose an existing tag.")
     plan_id = data.get("id")
-    if plan_id is not None and type(plan_id) != int:
+    if plan_id is not None and not valid_plan_id(plan_id):
         abort(400)
     values = (day, start, end, title, description, tag, user)
     if plan_id is None:
@@ -130,6 +135,7 @@ def api(action):
     user = identity(data)
     with closing(sqlite3.connect(database)) as db, db:
         db.row_factory = sqlite3.Row
+        # Only the fixed schema is a script. Bind all request values with ? placeholders.
         db.executescript(schema)
         db.execute("BEGIN" if action in ("year", "friends") else "BEGIN IMMEDIATE")
         people = connections(db, user)
@@ -170,7 +176,7 @@ def api(action):
         if action == "save":
             save_plan(db, user, data)
         elif action == "delete":
-            if type(data.get("id")) != int:
+            if not valid_plan_id(data.get("id")):
                 abort(400)
             if not db.execute("DELETE FROM plans WHERE owner=? AND id=?", (user, data["id"])).rowcount:
                 abort(404)

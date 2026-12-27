@@ -150,9 +150,14 @@ textarea{resize:vertical}
 }
 button.event:hover{background:#273849}
 .event small,.event span{display:block;white-space:pre-wrap;font-size:12px;font-weight:400;color:#bed0e3}
-.event b{display:block;margin:4px 0}
+.event .editLabel{float:right;margin-left:6px;color:var(--accent);font-weight:bold}
+.event b{clear:both;display:block;margin:4px 0}
 #editor{border-top:1px solid var(--line);padding-top:14px}
-#save{margin-left:auto}
+#save,#cancelEdit{margin-left:auto}
+#cancelEdit:not([hidden]) + #save{margin-left:0}
+@media(max-width:380px){
+  #editor .actions button{font-size:13px;padding:10px 8px}
+}
 #delete{color:#ffb9b2}
 .person{flex-wrap:wrap;padding-top:12px}
 .person span{flex:1;overflow-wrap:anywhere}

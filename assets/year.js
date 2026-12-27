@@ -397,7 +397,17 @@ function agenda() {
       const busy = friendsBusy(day)
       if (owner===email && busy.length) section.append(node("span","Busy: "+busy.join(", "),"busyWith"))
       for (const {plan,start,end} of plans) {
-        const el = owner===email ? button("",()=>edit(plan.day,plan),"event") : node("div","","event")
+        const el = node(owner===email ? "button" : "div","","event")
+        if (owner===email) {
+          el.append(node("span","Edit","editLabel"))
+          el.onclick = ()=>{
+            edit(plan.day,plan)
+            $("cancelEdit").onclick = ()=>{
+              edit(day)
+              el.focus()
+            }
+          }
+        }
         el.style.setProperty("--tag",calendar.tags[plan.tag] || "#ddd")
         const time = start===0 && end===DAY ? "All day" : clock(start)+"–"+clock(end)
         const span = plan.end>DAY ? (i?" · From Sat":" · Into Sun") : ""
@@ -416,6 +426,9 @@ function tagOptions(value) {
 function edit(day,plan) {
   editing = plan?.id ?? null
   $("editor").reset()
+  $("notice").hidden = true
+  $("agenda").hidden = $("compare").hidden = !!plan
+  $("cancelEdit").hidden = !plan
   $("day").value = day
   $("title").value = plan?.title || ""
   $("description").value = plan?.description || ""
@@ -431,7 +444,10 @@ function edit(day,plan) {
   $("delete").hidden = !plan
   $("save").textContent = plan ? "Save changes" : "Add activity"
   $("editorTitle").textContent = (plan ? "Edit" : "Add")+(other?" my activity":" activity")
-  if (plan) $("title").focus()
+  if (plan) {
+    $("weekend").scrollTop = 0
+    $("title").focus({preventScroll:true})
+  }
 }
 function updateTimes() {
   $("start").disabled = $("end").disabled = $("allDay").checked

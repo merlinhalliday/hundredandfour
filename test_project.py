@@ -90,6 +90,38 @@ class PlannerTests(unittest.TestCase):
         self.post(alice, "remove", other=bob)
         self.assertEqual(free("2022-12-31"), {carol:"2023-01-01"})
 
+    def test_quoted_text_survives_edits_as_data(self):
+        owner = "o'brien@example.org"
+        tag = "Friends' plans"
+        notes = "Query notes: SELECT 'Saturday'; -- review with Sam"
+        self.post(owner, "tag", name=tag, colour="#3276ee")
+        self.post(owner, "save", **swim, tag=tag)
+        self.post(owner, "save", **dict(swim, title="Reading"))
+        self.post(bob, "save", **swim)
+        self.post(owner, "save", id=1, **dict(swim, title="O'Brien's swim", end=1500),
+                  description=notes, tag=tag)
+        calendar = self.post(owner, "year", 200, year=2022)["calendars"][owner]
+        plans = {p["id"]:p for p in calendar["plans"]}
+        self.assertEqual(set(plans), {1,2})
+        self.assertEqual(plans[1]["title"], "O'Brien's swim")
+        self.assertEqual(plans[1]["description"], notes)
+        self.assertEqual(plans[1]["tag"], tag)
+        self.assertEqual(plans[2]["title"], "Reading")
+        self.post(owner, "invite", other=bob)
+        self.post(bob, "accept", other=owner)
+        self.post(owner, "delete", id=1)
+        shared = self.post(bob, "year", 200, year=2022, other=owner)["calendars"]
+        self.assertEqual([p["id"] for p in shared[owner]["plans"]], [2])
+        self.assertEqual([p["title"] for p in shared[bob]["plans"]], ["Swim"])
+
+    def test_invalid_ids_cannot_change_plans(self):
+        self.post(alice, "save", **swim)
+        for value in ["1'", "1", True, 2**63, -1, 0]:
+            self.post(alice, "save", 400, id=value, **dict(swim, title="Changed"))
+            self.post(alice, "delete", 400, id=value)
+        result = self.post(alice, "year", 200, year=2022)
+        self.assertEqual([p["title"] for p in result["calendars"][alice]["plans"]], ["Swim"])
+
     def test_validation(self):
         self.post("invalid", "year", 400, year=2022)
         self.post(alice, "save", 400, **dict(swim, day="2026-12-25"))

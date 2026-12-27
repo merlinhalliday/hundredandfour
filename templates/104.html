@@ -90,13 +90,18 @@
       <label>Colour<input id="colour" type="color" value="#ff7045"></label>
       <button type="button" id="createTag">Save tag</button></div>
     </div>
-    <div class="actions"><button type="button" id="delete" hidden>Delete</button><button class="dark" id="save">Add activity</button></div>
+    <div class="actions">
+      <button type="button" id="delete" hidden>Delete</button>
+      <button type="button" id="cancelEdit" hidden>Cancel</button>
+      <button class="dark" id="save">Add activity</button>
+    </div>
   </form>
 </dialog>
 <dialog id="guide">
   <button class="close" aria-label="Close">×</button><h2>52 pairs. 104 days.</h2>
   <p>Each pair is Saturday and Sunday. Pick either square to plan the weekend. A whole pair stays together, even across New Year.</p>
   <p>Grey means the whole day is free. Even a five-minute plan fills its square. If you spend one hour swimming and two with friends, swimming takes a third and friends take two thirds. White means an activity has no tag.</p>
+  <p>Select one of your activities to edit it. For an overnight plan, either day opens the same activity.</p>
   <p>To cover a weekend, choose Saturday to Sunday and tick All day. Overlapping activities count in full, split at midnight.</p>
   <p>Use Friends filter to find days everyone has free. Open Friends to see your next free day with each person.</p>
   <p>Try the example year first. Changes to the example last until you reload. Open your own blank year to save plans or invite someone.</p>
