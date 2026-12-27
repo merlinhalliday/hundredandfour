@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id)
-const today = new Date()
-let year = today.getFullYear()
+const currentYear = () => new Date().getFullYear()
+let year = currentYear()
 let email = localStorage.getItem("104.email") || ""
 let other = "", selected = "", editing = null
 let weekends, data, currentPair
@@ -119,6 +119,7 @@ async function loadYear(y,friend="",view="",filter=group) {
   return true
 }
 function draw() {
+  const today = iso(new Date())
   $("year").textContent = year
   $("previous").disabled = year <= 1900
   $("next").disabled = year >= 2200
@@ -167,7 +168,8 @@ function draw() {
         (titles || (group.length ? (available ? "All free" : "You're free") : "Free"))
       if (busy.length) square.title += " · Busy: "+busy.join(", ")
       square.setAttribute("aria-label",square.title)
-      square.classList.toggle("today",day===iso(today))
+      square.classList.toggle("today",day===today)
+      if (day===today) square.setAttribute("aria-current","date")
       square.classList.toggle("busy",!!plans.length)
       square.append(node("time",num))
       const total = plans.reduce((sum, plan) => sum + plan.end - plan.start, 0)
@@ -244,7 +246,7 @@ function fit() {
 new ResizeObserver(fit).observe($("space"))
 $("previous").onclick = ()=>loadYear(year-1,other,selected)
 $("next").onclick = ()=>loadYear(year+1,other,selected)
-$("year").onclick = ()=>loadYear(today.getFullYear(),other,selected)
+$("year").onclick = ()=>loadYear(currentYear(),other,selected)
 document.querySelectorAll("dialog").forEach(dialog=>{
   dialog.querySelector(".close").onclick = ()=>dialog.close()
   dialog.onclose = ()=>$("notice").hidden=true
@@ -294,7 +296,7 @@ $("account").onclick = ()=>email ? signOut() : $("login").showModal()
 $("loginForm").onsubmit = async e=>{
   e.preventDefault()
   email = $("email").value.trim().toLowerCase()
-  if (await loadYear(year,"","",[])) {
+  if (await loadYear(currentYear(),"","",[])) {
     localStorage.setItem("104.email",email)
     $("login").close()
   } else email = ""
